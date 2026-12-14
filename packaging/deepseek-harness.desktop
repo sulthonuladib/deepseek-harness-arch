@@ -9,3 +9,4 @@ Terminal=false
 Categories=Development;
 MimeType=x-scheme-handler/dsh;
 StartupNotify=true
+StartupWMClass=DeepSeek Harness

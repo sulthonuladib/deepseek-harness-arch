@@ -39,7 +39,7 @@ depends=(
   'harfbuzz'
   'libcups'
   'libdrm'
-  'libgbm'
+  # mesa carries libgbm; no separate libgbm package exists.
   'libnotify'
   'libpulse'
   'libsecret'
@@ -101,13 +101,19 @@ package() {
   install -Dm644 deepseek-harness.desktop "$pkgdir/usr/share/applications/deepseek-harness.desktop"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 
-  # The AppImage carries its own icon next to AppRun; install it under the name the
-  # desktop entry references.
-  local icon
-  icon=$(find squashfs-root -maxdepth 1 -type f -name '*.png' -print -quit)
+  # Keep the hicolor size directory the AppImage publishes for its icon.
+  local icon size
+  icon=$(find "$appdir/usr/share/icons" -type f -name 'deepseek-harness.png' -print -quit)
   if [[ -n "$icon" ]]; then
-    install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/512x512/apps/deepseek-harness.png"
+    size=$(basename "$(dirname "$(dirname "$icon")")")
+    install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/$size/apps/deepseek-harness.png"
   fi
+
+  # Drop what only the AppImage runtime needs: usr/lib holds its private copies of
+  # desktop libraries the system supplies, and the launcher replaces AppRun.
+  rm -rf "$appdir/usr" "$appdir/AppRun" "$appdir/.DirIcon" \
+    "$appdir/deepseek-harness.desktop" \
+    "$appdir/deepseek-harness.png"
 
   chmod -R u+rwX,go+rX,go-w "$appdir"
 }

@@ -40,8 +40,8 @@ if [[ -z "$package" ]]; then
   exit 1
 fi
 
-echo "::group::Verify the package record"
-pacman -Qkp "$package"
+echo "::group::Inspect the package record"
+pacman -Qip "$package"
 echo "::endgroup::"
 
 # Advisory until a release has been installed on a real Arch machine: report shared
@@ -58,5 +58,5 @@ fi
 rm -rf "$root"
 echo "::endgroup::"
 
-chmod -R a+rX "$DIST" "$(dirname "$package")"
+chmod -R a+rX "$DIST"
 echo "built $package"

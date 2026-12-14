@@ -21,6 +21,7 @@ node "$ROOT/scripts/render-pkgbuild.mjs" \
   --repository "$REPOSITORY" --archive "$archive" --out "$WORK"
 mkdir -p "$WORK/SRCDEST"
 cp "$archive" "$WORK/SRCDEST/"
+cp "$WORK/PKGBUILD" "$DIST/PKGBUILD"
 
 docker run --rm \
   -v "$ROOT:/work" -w /work \
