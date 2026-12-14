@@ -137,10 +137,16 @@ jobs:
 
       - name: Collect the AppImage
         run: |
-          expected='upstream/apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/${{ needs.resolve.outputs.appimage }}'
-          test -f "$expected" || { echo "expected $expected" >&2; find upstream/apps/desktop/.desktop-build -name '*.AppImage' >&2; exit 1; }
+          set -eu
+          shopt -s nullglob
+          found=(upstream/apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/*.AppImage)
+          if [ "${#found[@]}" -ne 1 ]; then
+            echo "expected exactly one AppImage, found ${#found[@]}" >&2
+            printf '%s\n' "${found[@]}" >&2
+            exit 1
+          fi
           mkdir -p dist
-          cp "$expected" "dist/${{ needs.resolve.outputs.appimage }}"
+          cp "${found[0]}" "dist/${{ needs.resolve.outputs.appimage }}"
           ls -l dist
           df -h /
 
@@ -215,7 +221,7 @@ jobs:
           |---|---|
           | Install | \`sudo pacman -U deepseek-harness-bin-*.pkg.tar.zst\` |
           | From source | \`gh release download $RELEASE_TAG\`, then \`makepkg -si\` |
-          | AppImage | \`deepseek-harness-${{ needs.resolve.outputs.version }}-linux-x64-unsigned.AppImage\` |
+          | AppImage | \`deepseek-harness-${{ needs.resolve.outputs.version }}-linux-x86_64-unsigned.AppImage\` |
 
           The build is unsigned, unbranded (the client \`local\` profile) and embeds no
           update feed: \`pacman\` performs upgrades. This repository is not affiliated

@@ -74,7 +74,7 @@ daily schedule does the same, so a new upstream tag is packaged without manual w
    illegal in `pkgver`), and skips the run when that release already exists.
 2. The `build` job checks the upstream repository out at the tag and runs upstream's
    own packaging entry point for its unsigned Linux target. That produces
-   `deepseek-harness-0.3.0-rc.2-linux-x64-unsigned.AppImage`.
+   `deepseek-harness-0.3.0-rc.2-linux-x86_64-unsigned.AppImage`.
 3. The `package` job renders `PKGBUILD.in` with the release URL and checksums, then
    runs `makepkg` inside `archlinux:base-devel`. Rendering validates the declared
    `depends` against the Arch repositories and prints an advisory `ldd` report.

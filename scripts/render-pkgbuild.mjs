@@ -62,7 +62,7 @@ function main() {
     if (values[name] === undefined || values[name] === '') throw new Error(`render: --${name} is required`)
   }
   const archive = resolve(values.archive)
-  if (basename(archive) !== `deepseek-harness-${values.version}-linux-x64-unsigned.AppImage`) {
+  if (basename(archive) !== `deepseek-harness-${values.version}-linux-x86_64-unsigned.AppImage`) {
     throw new Error(`render: ${archive} is not the AppImage this version names`)
   }
 

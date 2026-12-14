@@ -68,7 +68,7 @@ optdepends=(
   'libayatana-appindicator: system tray icon'
 )
 
-_archive="deepseek-harness-${_upstream_version}-linux-x64-unsigned.AppImage"
+_archive="deepseek-harness-${_upstream_version}-linux-x86_64-unsigned.AppImage"
 
 source_x86_64=(
   'LICENSE'

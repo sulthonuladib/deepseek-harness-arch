@@ -94,7 +94,7 @@ function main() {
     pkgver,
     pkgrel,
     release_tag: releaseTag,
-    appimage: `deepseek-harness-${version}-linux-x64-unsigned.AppImage`,
+    appimage: `deepseek-harness-${version}-linux-x86_64-unsigned.AppImage`,
     skip: String(skip),
   }
   if (environment.GITHUB_OUTPUT !== undefined) {
