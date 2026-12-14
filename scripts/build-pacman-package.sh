@@ -10,9 +10,9 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DIST=${DIST:-$ROOT/dist}
 WORK=$ROOT/.pkgbuild
 ARCH_IMAGE=${ARCH_IMAGE:-archlinux:base-devel}
-archive=$DIST/deepseek-harness-$VERSION-linux-x64-unsigned.AppImage
+archive=$DIST/deepseek-harness-$VERSION-linux-x86_64-unsigned.AppImage
 
-[[ -f $archive ]] || { echo "build-pacman-package: $archive is missing" >&2; exit 1; }
+[[ -f $archive ]] || { echo "build-pacman-package: $archive is missing; dist holds:" >&2; ls -l "$DIST" >&2; exit 1; }
 
 rm -rf "$WORK"
 node "$ROOT/scripts/render-pkgbuild.mjs" \
