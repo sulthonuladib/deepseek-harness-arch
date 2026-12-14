@@ -1,0 +1,257 @@
+name: desktop package
+
+# Builds the DeepSeek Harness desktop application from an upstream release tag and
+# publishes it as an Arch Linux pacman package plus the AppImage it is built from.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Upstream tag to package, for example dsh-v0.3.0-rc.2. Empty packages the newest upstream release.'
+        type: string
+        required: false
+        default: ''
+      pkgrel:
+        description: 'Arch pkgrel. Raise it to republish a packaging fix for an already built upstream tag.'
+        type: string
+        required: false
+        default: '1'
+      force:
+        description: 'Rebuild even when a release for the same identity already exists.'
+        type: boolean
+        required: false
+        default: false
+  push:
+    tags: ['dsh-v*']
+  schedule:
+    # Upstream publishes a tag per release; this picks it up without a webhook.
+    - cron: '23 4 * * *'
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM_REPOSITORY: deepseek-ai/deepseek-harness
+
+concurrency:
+  group: desktop-package
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: resolve upstream tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+      pkgver: ${{ steps.resolve.outputs.pkgver }}
+      pkgrel: ${{ steps.resolve.outputs.pkgrel }}
+      release_tag: ${{ steps.resolve.outputs.release_tag }}
+      appimage: ${{ steps.resolve.outputs.appimage }}
+      skip: ${{ steps.resolve.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PKGREL: ${{ inputs.pkgrel }}
+          INPUT_FORCE: ${{ inputs.force }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: node scripts/resolve-release.mjs
+      - name: Report whether this identity is already released
+        run: |
+          if [ '${{ steps.resolve.outputs.skip }}' = 'true' ]; then
+            echo "## Skipping" >> "$GITHUB_STEP_SUMMARY"
+            echo "${{ steps.resolve.outputs.release_tag }} is already released; dispatch with \`force\` or raise \`pkgrel\` to rebuild." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build:
+    name: build AppImage
+    needs: resolve
+    if: needs.resolve.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/share/swift \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h /
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.UPSTREAM_REPOSITORY }}
+          ref: ${{ needs.resolve.outputs.tag }}
+          path: upstream
+
+      - name: Check the tag matches the checked-out product version
+        run: |
+          version=$(node -p "require('./upstream/apps/desktop/package.json').version")
+          test "$version" = '${{ needs.resolve.outputs.version }}' || {
+            echo "tag names ${{ needs.resolve.outputs.version }}, desktop declares $version" >&2
+            exit 1
+          }
+
+      - id: pnpm
+        run: |
+          version=$(node -p "require('./upstream/package.json').packageManager.replace(/^pnpm@/, '')")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ steps.pnpm.outputs.version }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: upstream/pnpm-lock.yaml
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .cache/desktop
+            .cache/electron-builder
+          key: desktop-package-v1-${{ runner.os }}-${{ hashFiles('upstream/pnpm-lock.yaml') }}
+          restore-keys: desktop-package-v1-${{ runner.os }}-
+
+      - name: Install dependencies
+        working-directory: upstream
+        env:
+          DSH_TELEMETRY_DISABLED: '1'
+        run: pnpm install --frozen-lockfile
+
+      # The unsigned target builds the local client profile, writes to
+      # unsigned-artifacts/ and embeds no update feed, so pacman owns upgrades.
+      - name: Build the unsigned AppImage
+        working-directory: upstream/apps/desktop
+        env:
+          DSH_TELEMETRY_DISABLED: '1'
+          DSH_DESKTOP_PACKAGE_CACHE_DIR: ${{ github.workspace }}/.cache/desktop
+          ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+        run: pnpm run package:linux:x64:local -- --build-version '${{ needs.resolve.outputs.version }}'
+
+      - name: Collect the AppImage
+        run: |
+          expected='upstream/apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/${{ needs.resolve.outputs.appimage }}'
+          test -f "$expected" || { echo "expected $expected" >&2; find upstream/apps/desktop/.desktop-build -name '*.AppImage' >&2; exit 1; }
+          mkdir -p dist
+          cp "$expected" "dist/${{ needs.resolve.outputs.appimage }}"
+          ls -l dist
+          df -h /
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist/${{ needs.resolve.outputs.appimage }}
+          compression-level: 0
+          retention-days: 14
+
+  package:
+    name: build pacman package
+    needs: [resolve, build]
+    if: needs.resolve.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: appimage
+          path: dist
+
+      - name: Build the pacman package
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          PKGVER: ${{ needs.resolve.outputs.pkgver }}
+          PKGREL: ${{ needs.resolve.outputs.pkgrel }}
+          UPSTREAM_TAG: ${{ needs.resolve.outputs.tag }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+          REPOSITORY: ${{ github.repository }}
+        run: bash scripts/build-pacman-package.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pacman
+          path: |
+            dist/*.pkg.tar.zst
+            dist/PKGBUILD
+            dist/.SRCINFO
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    name: publish release
+    needs: [resolve, package]
+    if: needs.resolve.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: pacman
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: appimage
+          path: dist
+
+      - name: Write release notes
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+          UPSTREAM_REPOSITORY: ${{ env.UPSTREAM_REPOSITORY }}
+        run: |
+          cat > notes.md <<EOF
+          Unofficial Arch Linux build of the DeepSeek Harness desktop application,
+          packaged from [\`$TAG\`](https://github.com/$UPSTREAM_REPOSITORY/releases/tag/$TAG).
+
+          | | |
+          |---|---|
+          | Install | \`sudo pacman -U deepseek-harness-bin-*.pkg.tar.zst\` |
+          | From source | \`gh release download $RELEASE_TAG\`, then \`makepkg -si\` |
+          | AppImage | \`deepseek-harness-${{ needs.resolve.outputs.version }}-linux-x64-unsigned.AppImage\` |
+
+          The build is unsigned, unbranded (the client \`local\` profile) and embeds no
+          update feed: \`pacman\` performs upgrades. This repository is not affiliated
+          with DeepSeek.
+          EOF
+
+      - name: Compute checksums
+        working-directory: dist
+        run: sha256sum *.AppImage *.pkg.tar.zst PKGBUILD .SRCINFO > SHA256SUMS && cat SHA256SUMS
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          gh release create "$RELEASE_TAG" dist/* dist/.SRCINFO \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "DeepSeek Harness $VERSION (Arch Linux)" \
+            --notes-file notes.md \
+            $(case "$VERSION" in *-*) echo --prerelease ;; esac)
+
+      - name: Publish the rendered PKGBUILD on the default branch
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          cp dist/PKGBUILD PKGBUILD
+          cp dist/.SRCINFO .SRCINFO
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+            echo 'PKGBUILD is unchanged'
+            exit 0
+          fi
+          git commit -m "PKGBUILD: $RELEASE_TAG"
+          git pull --rebase origin "$DEFAULT_BRANCH"
+          git push origin "HEAD:$DEFAULT_BRANCH"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DeepSeek Harness
+GenericName=Agent harness
+Comment=Electron desktop shell for the bundled dsh agent runtime
+Exec=deepseek-harness %U
+Icon=deepseek-harness
+Terminal=false
+Categories=Development;
+MimeType=x-scheme-handler/dsh;
+StartupNotify=true

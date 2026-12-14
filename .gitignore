@@ -1,0 +1,6 @@
+.pkgbuild/
+dist/
+src/
+pkg/
+*.pkg.tar.zst
+SRCSTAMP/
