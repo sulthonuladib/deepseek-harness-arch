@@ -1,16 +1,16 @@
 # Maintainer: sulthonuladib <sulthonuladib@users.noreply.github.com>
 #
 # Unofficial Arch Linux packaging of the DeepSeek Harness desktop application.
-# Rendered by scripts/render-pkgbuild.mjs from upstream dsh-v0.4.0-alpha.1; do not edit
+# Rendered by scripts/render-pkgbuild.mjs from upstream dsh-v0.4.0-alpha.2; do not edit
 # the rendered PKGBUILD, edit this template.
 
 pkgname=deepseek-harness-bin
-pkgver=0.4.0alpha.1
+pkgver=0.4.0alpha.2
 pkgrel=1
 
-_upstream_version='0.4.0-alpha.1'
-_upstream_tag='dsh-v0.4.0-alpha.1'
-_release_tag='dsh-v0.4.0-alpha.1'
+_upstream_version='0.4.0-alpha.2'
+_upstream_tag='dsh-v0.4.0-alpha.2'
+_release_tag='dsh-v0.4.0-alpha.2'
 
 pkgdesc="Electron desktop shell for the bundled dsh agent runtime (prebuilt from upstream ${_upstream_tag})"
 arch=('x86_64')
@@ -80,7 +80,7 @@ sha256sums_x86_64=(
   '6c776098f554aa95263754800e5fdebf047ebcfaab5d317949ba626c907182a2'
   '2a469c98f871b7ae272fff1bd1e605a09652183134c924fccc2c5d2129d29f1f'
   'd13814795cbcf3fd953ba08f41cc7bffb7889233057c7eacbe7ba48e6f2445b1'
-  'a09c46b99ad947b889e87280c2ae68e710762ed4a2ce356f84bf73b4d512e66a'
+  '482ebbd6d7467be9cc0f2535eb73d5ca9658cd6d70cbfcfc4c9920795e33accd'
 )
 
 # The payload is an AppImage, not an archive makepkg can unpack; package() extracts
